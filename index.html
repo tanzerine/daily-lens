@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily Lens</title>
+<meta name="description" content="A tiny daily diary: a few quests, one question, one direction.">
+<meta name="theme-color" content="#fbfbf9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131313" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Daily Lens">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root{
+    --bg:#fbfbf9; --fg:#1b1b1b; --mute:#8b8b86; --faint:#c9c8c2; --line:#e7e6e1;
+    --toward:#2f6f4f; --away:#b03a2e;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{ --bg:#131313; --fg:#ebebea; --mute:#7f7f7b; --faint:#4a4a47; --line:#262626;
+           --toward:#62b88d; --away:#e2735f; }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--fg);
+       font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+  main{max-width:560px;margin:0 auto;padding:calc(56px + env(safe-area-inset-top)) calc(22px + env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) calc(22px + env(safe-area-inset-left))}
+
+  h1{font-size:28px;font-weight:600;letter-spacing:-.01em;margin:0 0 4px}
+  .sub{color:var(--mute);font-size:14px;margin:0}
+  h2{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
+     color:var(--mute);margin:0 0 10px}
+  section{margin-top:44px}
+  .hint{color:var(--mute);font-size:14px;margin:-4px 0 12px}
+
+  /* last 28 days */
+  .strip{display:grid;grid-template-columns:repeat(28,1fr);gap:4px;margin-top:20px;max-width:420px}
+  .strip i{aspect-ratio:1;border-radius:3px;border:1px solid var(--faint);display:block}
+  .strip i.w{background:var(--faint);border-color:var(--faint)}
+  .strip i.t{background:var(--toward);border-color:var(--toward)}
+  .strip i.a{background:var(--away);border-color:var(--away)}
+  .strip i.today{outline:1.5px solid var(--fg);outline-offset:2px}
+
+  /* reminders */
+  .lens{margin-top:28px;border-left:2px solid var(--line);padding-left:14px}
+  .lens p{margin:0 0 6px;font-size:15px}
+  .lens .v::before{content:"→ ";color:var(--toward)}
+  .lens .x::before{content:"✕ ";color:var(--away)}
+  .lens:empty{display:none}
+
+  /* inputs */
+  textarea,input[type=text]{width:100%;font:inherit;color:inherit;background:transparent;
+    border:0;border-bottom:1px solid var(--line);padding:8px 0;outline:none;resize:none;
+    border-radius:0}
+  textarea:focus,input[type=text]:focus{border-bottom-color:var(--fg)}
+  ::placeholder{color:var(--faint)}
+  .count{font-size:12px;color:var(--mute);text-align:right;margin-top:4px;min-height:1em}
+
+  .quest{display:flex;align-items:center;gap:12px}
+  .quest input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;margin:0;
+    width:18px;height:18px;border:1.5px solid var(--faint);border-radius:50%;cursor:pointer;display:grid;place-items:center}
+  .quest input[type=checkbox]:checked{background:var(--fg);border-color:var(--fg)}
+  .quest input[type=checkbox]:checked::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--bg)}
+  .quest input[type=checkbox]:disabled{opacity:.35;cursor:default}
+  .quest.done input[type=text]{color:var(--mute);text-decoration:line-through}
+
+  .question{font-size:18px;line-height:1.45;margin:0 0 6px}
+
+  .dir{display:flex;gap:10px}
+  .dir button{flex:1;font:inherit;font-size:15px;color:var(--fg);background:transparent;
+    border:1px solid var(--line);border-radius:8px;padding:12px 10px;cursor:pointer}
+  .dir button:hover{border-color:var(--faint)}
+  .dir button[aria-pressed=true].t{border-color:var(--toward);color:var(--toward);font-weight:600}
+  .dir button[aria-pressed=true].a{border-color:var(--away);color:var(--away);font-weight:600}
+
+  /* game + history */
+  details{border-top:1px solid var(--line)}
+  details:last-of-type{border-bottom:1px solid var(--line)}
+  summary{list-style:none;cursor:pointer;padding:14px 0;display:flex;align-items:center;gap:10px}
+  summary::-webkit-details-marker{display:none}
+  summary .r{margin-left:auto;color:var(--mute);font-size:14px}
+  .game label{display:block;font-size:13px;color:var(--mute);margin-top:14px}
+  .game label:first-child{margin-top:0}
+  .game > div{padding-bottom:20px}
+
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--faint);flex:none}
+  .dot.t{background:var(--toward)} .dot.a{background:var(--away)}
+  .past{padding:0 0 18px 19px;font-size:15px}
+  .past ul{margin:0 0 10px;padding:0;list-style:none}
+  .past li::before{content:"○ ";color:var(--mute)}
+  .past li.ok::before{content:"● ";color:var(--fg)}
+  .past .q{color:var(--mute);font-style:italic;margin:0 0 2px}
+  .past .ans{margin:0;white-space:pre-wrap}
+  .empty{color:var(--mute);font-size:15px}
+
+  footer{margin-top:56px;color:var(--mute);font-size:13px;display:flex;gap:16px;flex-wrap:wrap}
+  footer button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  footer .grow{flex:1}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="date"></h1>
+    <p class="sub" id="sub"></p>
+    <div class="strip" id="strip" aria-label="Last 28 days"></div>
+    <div class="lens" id="lens"></div>
+  </header>
+
+  <section>
+    <h2>Quests</h2>
+    <p class="hint">2–3 actions the person you're becoming would simply do.</p>
+    <div id="quests"></div>
+  </section>
+
+  <section>
+    <h2>Question</h2>
+    <p class="question" id="question"></p>
+    <textarea id="answer" rows="2" maxlength="280" placeholder="A few honest lines."></textarea>
+    <div class="count" id="count"></div>
+  </section>
+
+  <section>
+    <h2>Today I moved toward</h2>
+    <div class="dir">
+      <button class="t" data-dir="t" aria-pressed="false">the life I want</button>
+      <button class="a" data-dir="a" aria-pressed="false">the life I hate</button>
+    </div>
+  </section>
+
+  <section>
+    <details class="game" id="game">
+      <summary><h2 style="margin:0">The game</h2><span class="r" id="gameState"></span></summary>
+      <div>
+        <label for="g-anti">Anti-vision — what I refuse to let my life become</label>
+        <textarea id="g-anti" data-g="anti" rows="1" maxlength="200" placeholder="One sentence that makes you feel something."></textarea>
+        <label for="g-vision">Vision — what I'm building toward</label>
+        <textarea id="g-vision" data-g="vision" rows="1" maxlength="200" placeholder="One sentence. It will evolve."></textarea>
+        <label for="g-year">1-year mission</label>
+        <textarea id="g-year" data-g="year" rows="1" maxlength="200" placeholder="One concrete thing that proves the old pattern is broken."></textarea>
+        <label for="g-month">1-month boss fight</label>
+        <textarea id="g-month" data-g="month" rows="1" maxlength="200" placeholder="What to learn or build this month."></textarea>
+        <label for="g-rules">Rules</label>
+        <textarea id="g-rules" data-g="rules" rows="1" maxlength="200" placeholder="What I won't sacrifice to get there."></textarea>
+      </div>
+    </details>
+  </section>
+
+  <section>
+    <h2>Past days</h2>
+    <div id="history"></div>
+  </section>
+
+  <footer>
+    <span class="grow">Saved only in this browser.</span>
+    <button id="export">Export</button>
+    <button id="import">Import</button>
+    <input type="file" id="file" accept="application/json" hidden>
+  </footer>
+</main>
+
+<script>
+(() => {
+  const KEY = 'daily-lens-v1';
+  const QUESTIONS = [
+    "What am I avoiding right now by doing what I'm doing?",
+    "If someone filmed the last two hours, what would they conclude I want from my life?",
+    "What's the most important thing I'm pretending isn't important?",
+    "What did I do today out of identity protection rather than genuine desire?",
+    "When did I feel most alive today? When did I feel most dead?",
+    "Where in my life am I trading aliveness for safety?",
+    "What's the smallest version of the person I want to become that I could be tomorrow?",
+    "What would change if I stopped needing people to see me as who I've been?"
+  ];
+
+  const $ = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2, '0');
+  const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const dateOf = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+  const dayNum = d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+
+  const TODAY = keyOf(new Date());
+
+  function load() {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY));
+      if (v && typeof v === 'object') return { game: v.game || {}, days: v.days || {} };
+    } catch (e) {}
+    return { game: {}, days: {} };
+  }
+  let db = load();
+  const save = () => localStorage.setItem(KEY, JSON.stringify(db));
+
+  function today() {
+    if (!db.days[TODAY]) {
+      db.days[TODAY] = {
+        quests: ['', '', ''], done: [false, false, false],
+        q: QUESTIONS[dayNum(new Date()) % QUESTIONS.length], a: '', dir: null
+      };
+    }
+    return db.days[TODAY];
+  }
+  const hasContent = e => e && (e.quests.some(s => s.trim()) || e.a.trim() || e.dir);
+
+  function grow(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+
+  /* ---------- header ---------- */
+  function renderHeader() {
+    const now = new Date();
+    $('date').textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    const written = Object.keys(db.days).filter(k => hasContent(db.days[k])).length;
+    $('sub').textContent = written ? `${written} ${written === 1 ? 'day' : 'days'} written` : 'Day one.';
+
+    const strip = $('strip');
+    strip.innerHTML = '';
+    for (let i = 27; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const k = keyOf(d), e = db.days[k];
+      const el = document.createElement('i');
+      if (hasContent(e)) el.className = e.dir === 't' ? 't' : e.dir === 'a' ? 'a' : 'w';
+      if (i === 0) el.classList.add('today');
+      el.title = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      strip.appendChild(el);
+    }
+
+    const lens = $('lens');
+    lens.innerHTML = '';
+    for (const [field, cls] of [['vision', 'v'], ['anti', 'x']]) {
+      const s = (db.game[field] || '').trim();
+      if (s) { const p = document.createElement('p'); p.className = cls; p.textContent = s; lens.appendChild(p); }
+    }
+  }
+
+  /* ---------- today ---------- */
+  function renderToday() {
+    const e = today();
+    const box = $('quests');
+    box.innerHTML = '';
+    e.quests.forEach((text, i) => {
+      const row = document.createElement('div');
+      row.className = 'quest' + (e.done[i] && text.trim() ? ' done' : '');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = e.done[i]; cb.disabled = !text.trim();
+      cb.setAttribute('aria-label', `Quest ${i + 1} done`);
+      const inp = document.createElement('input');
+      inp.type = 'text'; inp.maxLength = 80; inp.value = text;
+      inp.placeholder = i < 2 ? `Quest ${i + 1}` : 'Quest 3 (optional)';
+      inp.addEventListener('input', () => {
+        e.quests[i] = inp.value;
+        cb.disabled = !inp.value.trim();
+        if (!inp.value.trim()) { e.done[i] = false; cb.checked = false; }
+        row.classList.toggle('done', e.done[i] && !!inp.value.trim());
+        save(); renderHeader(); renderHistory();
+      });
+      inp.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter') { ev.preventDefault(); const nx = box.querySelectorAll('input[type=text]')[i + 1]; (nx || $('answer')).focus(); }
+      });
+      cb.addEventListener('change', () => {
+        e.done[i] = cb.checked; row.classList.toggle('done', cb.checked); save();
+      });
+      row.append(cb, inp);
+      box.appendChild(row);
+    });
+
+    $('question').textContent = e.q;
+    const ans = $('answer');
+    ans.value = e.a;
+    const count = () => { const n = ans.value.length; $('count').textContent = n ? `${280 - n}` : ''; };
+    ans.oninput = () => { e.a = ans.value; grow(ans); count(); save(); renderHeader(); renderHistory(); };
+    requestAnimationFrame(() => grow(ans)); count();
+
+    document.querySelectorAll('.dir button').forEach(b => {
+      b.setAttribute('aria-pressed', String(e.dir === b.dataset.dir));
+      b.onclick = () => {
+        e.dir = e.dir === b.dataset.dir ? null : b.dataset.dir;
+        save(); renderToday(); renderHeader(); renderHistory();
+      };
+    });
+  }
+
+  /* ---------- the game ---------- */
+  function renderGame() {
+    const fields = document.querySelectorAll('[data-g]');
+    fields.forEach(t => {
+      t.value = db.game[t.dataset.g] || '';
+      t.oninput = () => { db.game[t.dataset.g] = t.value; grow(t); save(); renderHeader(); gameState(); };
+      t.addEventListener('keydown', ev => { if (ev.key === 'Enter') ev.preventDefault(); });
+    });
+    const g = $('game');
+    g.open = !(db.game.anti || '').trim() && !(db.game.vision || '').trim();
+    g.addEventListener('toggle', () => fields.forEach(grow));
+    requestAnimationFrame(() => fields.forEach(grow));
+    gameState();
+  }
+  function gameState() {
+    const n = ['anti', 'vision', 'year', 'month', 'rules'].filter(k => (db.game[k] || '').trim()).length;
+    $('gameState').textContent = n === 5 ? '' : `${n}/5 set`;
+  }
+
+  /* ---------- history ---------- */
+  function renderHistory() {
+    const box = $('history');
+    box.innerHTML = '';
+    const keys = Object.keys(db.days).filter(k => k !== TODAY && hasContent(db.days[k])).sort().reverse();
+    if (!keys.length) {
+      box.innerHTML = '<p class="empty">Nothing yet. Come back tomorrow.</p>';
+      return;
+    }
+    for (const k of keys) {
+      const e = db.days[k];
+      const det = document.createElement('details');
+      const sum = document.createElement('summary');
+      const dot = document.createElement('span');
+      dot.className = 'dot' + (e.dir ? ' ' + e.dir : '');
+      const label = document.createElement('span');
+      label.textContent = dateOf(k).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+      const qs = e.quests.map((s, i) => [s.trim(), e.done[i]]).filter(([s]) => s);
+      const r = document.createElement('span');
+      r.className = 'r';
+      if (qs.length) r.textContent = `${qs.filter(([, d]) => d).length}/${qs.length}`;
+      sum.append(dot, label, r);
+
+      const body = document.createElement('div');
+      body.className = 'past';
+      if (qs.length) {
+        const ul = document.createElement('ul');
+        for (const [s, d] of qs) { const li = document.createElement('li'); li.textContent = s; if (d) li.className = 'ok'; ul.appendChild(li); }
+        body.appendChild(ul);
+      }
+      if (e.a.trim()) {
+        const q = document.createElement('p'); q.className = 'q'; q.textContent = e.q;
+        const a = document.createElement('p'); a.className = 'ans'; a.textContent = e.a.trim();
+        body.append(q, a);
+      }
+      det.append(sum, body);
+      box.appendChild(det);
+    }
+  }
+
+  /* ---------- backup ---------- */
+  $('export').onclick = () => {
+    const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `daily-lens-${TODAY}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('import').onclick = () => $('file').click();
+  $('file').onchange = async ev => {
+    const f = ev.target.files[0];
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!data || typeof data.days !== 'object') throw new Error();
+      if (!confirm('Replace everything in this browser with the imported file?')) return;
+      db = { game: data.game || {}, days: data.days };
+      save(); location.reload();
+    } catch { alert('That file is not a Daily Lens export.'); }
+    ev.target.value = '';
+  };
+
+  // Past midnight with the page still open: start the new day.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && keyOf(new Date()) !== TODAY) location.reload();
+  });
+
+  renderGame(); renderToday(); renderHeader(); renderHistory();
+
+  // Installable app + offline support (needs http/https, not file://).
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  // Ask the browser not to evict the diary under storage pressure.
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+})();
+</script>
+</body>
+</html>
